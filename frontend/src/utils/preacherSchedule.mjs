@@ -52,13 +52,26 @@ export function initPreacherSchedule(root) {
   const toastEl = $('#pg-toast')
   const now = new Date()
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  // вид графіка тримаємо в ?view= (лише на /grafik), далі в localStorage, далі дефолт
+  const VIEWS = ['table', 'dates', 'people']
+  const qView = new URLSearchParams(location.search).get('view')
+  const sView = ls.get('pg-view')
+  const startView = ADMIN_PAGE
+    ? 'admin'
+    : VIEWS.includes(qView)
+      ? qView
+      : VIEWS.includes(sView)
+        ? sView
+        : innerWidth < 700
+          ? 'dates'
+          : 'table'
   const S = {
     preachers: [],
     settings: null,
     months: {},
     y: now.getFullYear(),
     m: now.getMonth(),
-    view: ADMIN_PAGE ? 'admin' : ls.get('pg-view') || (innerWidth < 700 ? 'dates' : 'table'),
+    view: startView,
     hl: '',
     open: '',
     loaded: false,
@@ -319,6 +332,16 @@ export function initPreacherSchedule(root) {
   }
 
   /* ---------- рендер ---------- */
+  function setView(v) {
+    S.view = v
+    ls.set('pg-view', v)
+    if (!ADMIN_PAGE && VIEWS.includes(v)) {
+      const u = new URL(location.href)
+      u.searchParams.set('view', v)
+      history.replaceState(null, '', u)
+    }
+    render()
+  }
   function render() {
     head()
     closePop()
@@ -506,17 +529,14 @@ export function initPreacherSchedule(root) {
       }
       render()
     } else if (ds.view) {
-      S.view = ds.view
-      ls.set('pg-view', S.view)
-      render()
+      setView(ds.view)
     } else if (ds.open != null) {
       S.open = S.open === ds.open ? '' : ds.open
       render()
     } else if (ds.jm != null) {
       S.m = +ds.jm
       S.hl = ds.jp
-      S.view = 'table'
-      render()
+      setView('table')
     } else if (b.closest('.pg-edit') && ds.p) {
       cellPop(b)
     } else if (b.closest('.pg-edit') && b.tagName === 'TH' && ds.c != null) {
